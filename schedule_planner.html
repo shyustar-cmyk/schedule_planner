@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>能量 × 緊急重要 行程安排器</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --panel: #f8f9fb;
+      --border: #d8dee6;
+      --text: #22262c;
+      --muted: #6c7685;
+      --drain: #2980b9;
+      --drain-bg: #eef7fd;
+      --recharge: #e74c3c;
+      --recharge-bg: #fdf2f0;
+      --neutral: #4f5b66;
+      --accent: #2c3e50;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      background: #f2f4f8;
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 820px;
+      background: var(--bg);
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(20, 30, 50, 0.08);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 頂部控制列 */
+    .top-bar {
+      background: var(--panel);
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .control-group input,
+    .control-group select {
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .top-actions {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.15s;
+    }
+
+    .btn-primary:hover {
+      background: #1f2d3d;
+    }
+
+    .btn-clear {
+      background: #fff;
+      color: #c0392b;
+      border: 1.5px solid #e6b0aa;
+      border-radius: 10px;
+      padding: 7px 13px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-clear:hover {
+      background: #fdf2f0;
+      border-color: #e74c3c;
+    }
+
+    .hint-bar {
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--muted);
+      padding: 8px 12px 2px;
+    }
+
+    /* 主畫布區域 */
+    .board {
+      position: relative;
+      width: 100%;
+      height: 680px;
+      background: #fff;
+      overflow: hidden;
+    }
+
+    /* 上半部：待辦泡泡池參考區 */
+    .pool-zone {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 225px;
+      border-bottom: 1px dashed #e1e6ed;
+      background: linear-gradient(180deg, #fafbfd 0%, #ffffff 100%);
+      pointer-events: none;
+    }
+
+    /* 下半部：緊急 x 重要 座標圖 */
+    .matrix-zone {
+      position: absolute;
+      top: 235px;
+      left: 36px;
+      right: 68px;
+      bottom: 24px;
+      pointer-events: none;
+    }
+
+    .axis-x {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 2px;
+      background: var(--accent);
+      transform: translateY(-50%);
+    }
+
+    .axis-x::after {
+      content: "";
+      position: absolute;
+      right: -2px;
+      top: -5px;
+      border-top: 6px solid transparent;
+      border-bottom: 6px solid transparent;
+      border-left: 11px solid var(--accent);
+    }
+
+    .axis-y {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      background: var(--accent);
+      transform: translateX(-50%);
+    }
+
+    .axis-y::after {
+      content: "";
+      position: absolute;
+      top: -2px;
+      left: -5px;
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-bottom: 11px solid var(--accent);
+    }
+
+    .axis-label-urgent {
+      position: absolute;
+      top: 2px;
+      left: calc(50% + 12px);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .axis-label-important {
+      position: absolute;
+      right: -46px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    /* 圓形待辦泡泡 */
+    .bubble {
+      position: absolute;
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2.5px solid var(--neutral);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 4px;
+      cursor: grab;
+      transform: translate(-50%, -50%);
+      transition: box-shadow 0.15s;
+      z-index: 10;
+    }
+
+    .bubble:active {
+      cursor: grabbing;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
+      z-index: 30;
+    }
+
+    .bubble.drain {
+      border-color: var(--drain);
+      background: var(--drain-bg);
+    }
+
+    .bubble.recharge {
+      border-color: var(--recharge);
+      background: var(--recharge-bg);
+    }
+
+    .bubble-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.2;
+      max-width: 62px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .bubble-sub {
+      font-size: 10.5px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    /* 底部安排行程按鈕 */
+    .bottom-bar {
+      padding: 14px 20px 20px;
+      display: flex;
+      justify-content: center;
+      border-top: 1px solid #eef1f5;
+      background: #fff;
+    }
+
+    .btn-arrange {
+      padding: 10px 38px;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      background: #fff;
+      color: var(--text);
+      border: 2px solid var(--accent);
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-arrange:hover {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    /* 彈窗共通樣式 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(18, 25, 38, 0.42);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #fff;
+      width: 100%;
+      max-width: 450px;
+      border-radius: 18px;
+      padding: 26px 28px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.18);
+      position: relative;
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      border: none;
+      background: transparent;
+      font-size: 20px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .form-row {
+      margin-bottom: 18px;
+    }
+
+    .form-row label.field-label {
+      display: block;
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .inline-input {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .text-input {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 15px;
+      user-select: text;
+    }
+
+    /* 藍紅雙向能量軸 */
+    .energy-axis-wrap {
+      padding: 8px 4px 4px;
+    }
+
+    .energy-bar-visual {
+      position: relative;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+    }
+
+    .energy-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--drain) 0%, #7fb3d5 46%, #2c3e50 48%, #2c3e50 52%, #f1948a 54%, var(--recharge) 100%);
+      position: relative;
+    }
+
+    .energy-track::before {
+      content: "◀";
+      position: absolute;
+      left: -6px;
+      top: 50%;
+      transform: translateY(-52%);
+      color: var(--drain);
+      font-size: 15px;
+    }
+
+    .energy-track::after {
+      content: "▶";
+      position: absolute;
+      right: -6px;
+      top: 50%;
+      transform: translateY(-52%);
+      color: var(--recharge);
+      font-size: 15px;
+    }
+
+    .energy-thumb {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--neutral);
+      border: 3px solid #fff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    .energy-labels {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+
+    .sub-hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 22px;
+    }
+
+    .btn-save {
+      padding: 9px 34px;
+      font-size: 15px;
+      font-weight: 700;
+      border-radius: 999px;
+      border: 2px solid var(--accent);
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .btn-save:hover {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-delete {
+      padding: 9px 18px;
+      font-size: 14px;
+      border-radius: 999px;
+      border: 1.5px solid #e74c3c;
+      background: #fff;
+      color: #e74c3c;
+      cursor: pointer;
+    }
+
+    /* 行程結果清單 */
+    .schedule-list {
+      max-height: 360px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .schedule-item {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--panel);
+      border-left: 4px solid var(--neutral);
+      user-select: text;
+    }
+
+    .schedule-item.drain {
+      border-left-color: var(--drain);
+    }
+
+    .schedule-item.recharge {
+      border-left-color: var(--recharge);
+    }
+
+    .schedule-time {
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--accent);
+    }
+
+    .schedule-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 3px 0;
+    }
+
+    .schedule-meta {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .lock-badge {
+      display: inline-block;
+      background: #fff3cd;
+      color: #856404;
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 6px;
+      margin-left: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <!-- 頂部控制列 -->
+    <div class="top-bar">
+      <div class="control-group">
+        <label for="dayStart">開始時間：</label>
+        <input type="time" id="dayStart" value="09:00" />
+      </div>
+
+      <div class="control-group">
+        <label for="styleSelect">行程風格：</label>
+        <select id="styleSelect">
+          <option value="勞逸結合">勞逸結合</option>
+          <option value="先勞後逸">先勞後逸</option>
+          <option value="先逸後勞">先逸後勞</option>
+        </select>
+      </div>
+
+      <div class="top-actions">
+        <button class="btn-clear" id="btnClearAll" title="清空所有待辦事項">一鍵清除</button>
+        <button class="btn-primary" id="btnAdd">＋ 新增待辦</button>
+      </div>
+    </div>
+
+    <div class="hint-bar">
+      拖曳上方圓圈進入下方「緊急 × 重要」座標圖（雙擊圓圈可修改時間、能量或固定時段鎖定）
+    </div>
+
+    <!-- 主畫布 -->
+    <div class="board" id="board">
+      <div class="pool-zone"></div>
+      <div class="matrix-zone" id="matrixZone">
+        <div class="axis-x"></div>
+        <div class="axis-y"></div>
+        <div class="axis-label-urgent">緊急</div>
+        <div class="axis-label-important">重要</div>
+      </div>
+    </div>
+
+    <!-- 底部安排行程按鈕 -->
+    <div class="bottom-bar">
+      <button class="btn-arrange" id="btnArrange">安排行程</button>
+    </div>
+  </div>
+
+  <!-- 新增 / 編輯待辦事項視窗 -->
+  <div class="modal-backdrop" id="editorModal">
+    <div class="modal-card">
+      <button class="modal-close" id="closeEditor">✕</button>
+
+      <div class="form-row">
+        <label class="field-label" for="taskTitle">待辦事項：</label>
+        <input type="text" id="taskTitle" class="text-input" placeholder="例如：讀微積分、吃午餐、買衣服" />
+      </div>
+
+      <div class="form-row">
+        <label class="field-label">這件事對你來說：</label>
+        <div class="energy-axis-wrap">
+          <div class="energy-bar-visual" id="energyAxis">
+            <div class="energy-track"></div>
+            <div class="energy-thumb" id="energyThumb"></div>
+          </div>
+          <div class="energy-labels">
+            <span style="color: var(--drain);">消耗能量</span>
+            <span id="energyDisplay" style="color: var(--neutral);">中性 0</span>
+            <span style="color: var(--recharge);">補充能量</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label class="field-label" for="taskDuration">預估時間：</label>
+        <div class="inline-input">
+          <input type="number" id="taskDuration" class="text-input" style="width: 120px;" min="5" step="5" placeholder="可留空" />
+          <span>分鐘</span>
+        </div>
+        <div class="sub-hint">（可留空，留空時排程預設為 45 分鐘）</div>
+      </div>
+
+      <div class="form-row">
+        <div class="inline-input">
+          <input type="checkbox" id="lockCheck" />
+          <label for="lockCheck" style="font-weight: 700; cursor: pointer;">固定時段鎖定：</label>
+          <input type="time" id="fixedStartInput" value="12:00" disabled style="padding: 5px 8px; border-radius: 8px; border: 1.5px solid var(--border);" />
+          <span style="font-size: 13px; color: var(--muted);">開始</span>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-delete" id="btnDeleteTask" style="display: none;">刪除</button>
+        <button class="btn-save" id="btnSaveTask">儲 存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 排程結果視窗 -->
+  <div class="modal-backdrop" id="resultModal">
+    <div class="modal-card" style="max-width: 500px;">
+      <button class="modal-close" id="closeResult">✕</button>
+      <h3 id="resultTitle" style="margin: 0 0 4px;">今日行程表</h3>
+      <div class="sub-hint" id="resultSubtitle"></div>
+      <div class="schedule-list" id="scheduleList"></div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "energy_matrix_planner_v2";
+
+    let tasks = loadTasks();
+    let editingId = null;
+    let currentEnergy = 0;
+
+    const board = document.getElementById("board");
+    const matrixZone = document.getElementById("matrixZone");
+
+    function loadTasks() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return [];
+    }
+
+    function saveTasks() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    }
+
+    function parseHHMM(str) {
+      const [h, m] = str.split(":").map(Number);
+      return h * 60 + m;
+    }
+
+    function fmtHHMM(totalMin) {
+      const wrapped = ((totalMin % 1440) + 1440) % 1440;
+      const h = Math.floor(wrapped / 60);
+      const m = wrapped % 60;
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+    }
+
+    function getMatrixMetrics() {
+      const bRect = board.getBoundingClientRect();
+      const mRect = matrixZone.getBoundingClientRect();
+      const left = mRect.left - bRect.left;
+      const top = mRect.top - bRect.top;
+      const width = mRect.width;
+      const height = mRect.height;
+      return {
+        left,
+        top,
+        width,
+        height,
+        cx: left + width / 2,
+        cy: top + height / 2,
+        halfW: Math.max(width / 2 - 34, 1),
+        halfH: Math.max(height / 2 - 34, 1)
+      };
+    }
+
+    function renderBubbles() {
+      board.querySelectorAll(".bubble").forEach(el => el.remove());
+      const boardWidth = board.clientWidth || 760;
+      const unplaced = tasks.filter(t => !t.placed);
+      const cols = 4;
+      const colGap = (boardWidth - 80) / cols;
+
+      unplaced.forEach((task, idx) => {
+        const row = Math.floor(idx / cols);
+        const col = idx % cols;
+        const bx = 40 + colGap * (col + 0.5);
+        const by = 48 + row * 82;
+        createBubbleEl(task, bx, by);
+      });
+
+      const m = getMatrixMetrics();
+      tasks.filter(t => t.placed).forEach(task => {
+        const bx = m.cx + task.important * m.halfW;
+        const by = m.cy - task.urgent * m.halfH;
+        createBubbleEl(task, bx, by);
+      });
+    }
+
+    function createBubbleEl(task, bx, by) {
+      const el = document.createElement("div");
+      el.className = "bubble " + (task.energy < 0 ? "drain" : task.energy > 0 ? "recharge" : "");
+      el.style.left = `${bx}px`;
+      el.style.top = `${by}px`;
+
+      const titleDiv = document.createElement("div");
+      titleDiv.className = "bubble-title";
+      titleDiv.textContent = task.title;
+
+      const subDiv = document.createElement("div");
+      subDiv.className = "bubble-sub";
+      subDiv.textContent = task.fixedStart
+        ? `🔒${task.fixedStart}`
+        : task.durationMin
+        ? `${task.durationMin}m`
+        : "時間未定";
+
+      el.appendChild(titleDiv);
+      el.appendChild(subDiv);
+
+      // 雙擊編輯
+      el.addEventListener("dblclick", e => {
+        e.stopPropagation();
+        openEditor(task);
+      });
+
+      // 拖曳處理（支援滑鼠與觸控）
+      let dragging = false;
+      let moved = false;
+      let offsetX = 0;
+      let offsetY = 0;
+
+      el.addEventListener("pointerdown", e => {
+        if (e.button !== 0 && e.pointerType === "mouse") return;
+        dragging = true;
+        moved = false;
+        el.setPointerCapture(e.pointerId);
+        const bRect = board.getBoundingClientRect();
+        offsetX = e.clientX - bRect.left - parseFloat(el.style.left);
+        offsetY = e.clientY - bRect.top - parseFloat(el.style.top);
+      });
+
+      el.addEventListener("pointermove", e => {
+        if (!dragging) return;
+        moved = true;
+        const bRect = board.getBoundingClientRect();
+        const nx = Math.max(38, Math.min(bRect.width - 38, e.clientX - bRect.left - offsetX));
+        const ny = Math.max(38, Math.min(bRect.height - 38, e.clientY - bRect.top - offsetY));
+        el.style.left = `${nx}px`;
+        el.style.top = `${ny}px`;
+      });
+
+      el.addEventListener("pointerup", e => {
+        if (!dragging) return;
+        dragging = false;
+        el.releasePointerCapture(e.pointerId);
+        if (!moved) return;
+
+        const nx = parseFloat(el.style.left);
+        const ny = parseFloat(el.style.top);
+        const m = getMatrixMetrics();
+
+        if (ny >= m.top - 12) {
+          task.placed = true;
+          task.important = Number(Math.max(-1, Math.min(1, (nx - m.cx) / m.halfW)).toFixed(2));
+          task.urgent = Number(Math.max(-1, Math.min(1, (m.cy - ny) / m.halfH)).toFixed(2));
+        } else {
+          task.placed = false;
+        }
+        saveTasks();
+        renderBubbles();
+      });
+
+      board.appendChild(el);
+    }
+
+    // 編輯器邏輯
+    const editorModal = document.getElementById("editorModal");
+    const energyAxis = document.getElementById("energyAxis");
+    const energyThumb = document.getElementById("energyThumb");
+    const energyDisplay = document.getElementById("energyDisplay");
+    const lockCheck = document.getElementById("lockCheck");
+    const fixedStartInput = document.getElementById("fixedStartInput");
+    const btnDeleteTask = document.getElementById("btnDeleteTask");
+
+    function updateEnergyUI(val) {
+      currentEnergy = val;
+      const pct = ((val + 5) / 10) * 100;
+      energyThumb.style.left = `${pct}%`;
+      if (val < 0) {
+        energyThumb.style.background = "var(--drain)";
+        energyDisplay.style.color = "var(--drain)";
+        energyDisplay.textContent = `消耗 ${Math.abs(val)}`;
+      } else if (val > 0) {
+        energyThumb.style.background = "var(--recharge)";
+        energyDisplay.style.color = "var(--recharge)";
+        energyDisplay.textContent = `補充 +${val}`;
+      } else {
+        energyThumb.style.background = "var(--neutral)";
+        energyDisplay.style.color = "var(--neutral)";
+        energyDisplay.textContent = "中性 0";
+      }
+    }
+
+    function handleAxisPointer(e) {
+      const rect = energyAxis.getBoundingClientRect();
+      const ratio = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width) * 2 - 1));
+      updateEnergyUI(Math.round(ratio * 5));
+    }
+
+    let slidingEnergy = false;
+    energyAxis.addEventListener("pointerdown", e => {
+      slidingEnergy = true;
+      energyAxis.setPointerCapture(e.pointerId);
+      handleAxisPointer(e);
+    });
+    energyAxis.addEventListener("pointermove", e => {
+      if (slidingEnergy) handleAxisPointer(e);
+    });
+    energyAxis.addEventListener("pointerup", e => {
+      slidingEnergy = false;
+      energyAxis.releasePointerCapture(e.pointerId);
+    });
+
+    lockCheck.addEventListener("change", () => {
+      fixedStartInput.disabled = !lockCheck.checked;
+    });
+
+    function openEditor(task = null) {
+      editingId = task ? task.id : null;
+      document.getElementById("taskTitle").value = task ? task.title : "";
+      document.getElementById("taskDuration").value = task && task.durationMin ? task.durationMin : "";
+      updateEnergyUI(task ? task.energy : 0);
+
+      if (task && task.fixedStart) {
+        lockCheck.checked = true;
+        fixedStartInput.disabled = false;
+        fixedStartInput.value = task.fixedStart;
+      } else {
+        lockCheck.checked = false;
+        fixedStartInput.disabled = true;
+        fixedStartInput.value = "12:00";
+      }
+
+      btnDeleteTask.style.display = task ? "inline-block" : "none";
+      editorModal.classList.add("open");
+      setTimeout(() => document.getElementById("taskTitle").focus(), 30);
+    }
+
+    document.getElementById("btnAdd").addEventListener("click", () => openEditor(null));
+    document.getElementById("closeEditor").addEventListener("click", () => editorModal.classList.remove("open"));
+
+    // 一鍵清除功能
+    document.getElementById("btnClearAll").addEventListener("click", () => {
+      if (!tasks.length) {
+        alert("目前畫面上已經是空白的囉！");
+        return;
+      }
+      if (confirm(`確定要一鍵清除全部 ${tasks.length} 個待辦事項嗎？`)) {
+        tasks = [];
+        saveTasks();
+        renderBubbles();
+      }
+    });
+
+    btnDeleteTask.addEventListener("click", () => {
+      if (!editingId) return;
+      tasks = tasks.filter(t => t.id !== editingId);
+      saveTasks();
+      renderBubbles();
+      editorModal.classList.remove("open");
+    });
+
+    document.getElementById("btnSaveTask").addEventListener("click", () => {
+      const title = document.getElementById("taskTitle").value.trim();
+      if (!title) {
+        alert("請輸入待辦事項名稱！");
+        return;
+      }
+      const rawDur = document.getElementById("taskDuration").value.trim();
+      const durationMin = rawDur ? Math.max(5, parseInt(rawDur, 10)) : null;
+      const fixedStart = lockCheck.checked && fixedStartInput.value ? fixedStartInput.value : null;
+
+      if (editingId) {
+        const target = tasks.find(t => t.id === editingId);
+        if (target) {
+          target.title = title;
+          target.energy = currentEnergy;
+          target.durationMin = durationMin;
+          target.fixedStart = fixedStart;
+        }
+      } else {
+        tasks.push({
+          id: crypto.randomUUID(),
+          title,
+          energy: currentEnergy,
+          durationMin,
+          fixedStart,
+          placed: false,
+          important: 0,
+          urgent: 0
+        });
+      }
+      saveTasks();
+      renderBubbles();
+      editorModal.classList.remove("open");
+    });
+
+    // 排程核心演算法
+    function priorityScore(t) {
+      return t.important * 1.3 + t.urgent * 1.0;
+    }
+
+    function sortFlexible(flexTasks, style) {
+      const base = [...flexTasks].sort((a, b) => priorityScore(b) - priorityScore(a));
+      if (style === "先勞後逸") {
+        const work = base.filter(t => t.energy < 0).sort((a, b) => a.energy - b.energy || priorityScore(b) - priorityScore(a));
+        const rest = base.filter(t => t.energy >= 0).sort((a, b) => priorityScore(b) - priorityScore(a) || b.energy - a.energy);
+        return [...work, ...rest];
+      }
+      if (style === "先逸後勞") {
+        const rest = base.filter(t => t.energy >= 0).sort((a, b) => b.energy - a.energy || priorityScore(b) - priorityScore(a));
+        const work = base.filter(t => t.energy < 0).sort((a, b) => priorityScore(b) - priorityScore(a) || a.energy - b.energy);
+        return [...rest, ...work];
+      }
+      // 勞逸結合
+      const work = base.filter(t => t.energy < 0);
+      const rest = base.filter(t => t.energy >= 0);
+      const merged = [];
+      while (work.length || rest.length) {
+        if (work.length) merged.push(work.shift());
+        if (rest.length) merged.push(rest.shift());
+      }
+      return merged;
+    }
+
+    document.getElementById("btnArrange").addEventListener("click", () => {
+      const placed = tasks.filter(t => t.placed);
+      if (!placed.length) {
+        alert("請先把至少一個待辦圓圈拖進下方的「緊急 × 重要」座標圖中！");
+        return;
+      }
+
+      const dayStart = parseHHMM(document.getElementById("dayStart").value || "09:00");
+      const style = document.getElementById("styleSelect").value;
+
+      const fixedBlocks = [];
+      const flexibleTasks = [];
+
+      placed.forEach(t => {
+        const dur = t.durationMin || 45;
+        if (t.fixedStart) {
+          const s = parseHHMM(t.fixedStart);
+          fixedBlocks.push({ start: s, end: s + dur, task: t, locked: true });
+        } else {
+          flexibleTasks.push(t);
+        }
+      });
+
+      fixedBlocks.sort((a, b) => a.start - b.start);
+      for (let i = 0; i < fixedBlocks.length - 1; i++) {
+        if (fixedBlocks[i].end > fixedBlocks[i + 1].start) {
+          alert(`固定時段衝突：「${fixedBlocks[i].task.title}」與「${fixedBlocks[i + 1].task.title}」重疊，請先調整！`);
+          return;
+        }
+      }
+
+      const orderedFlex = sortFlexible(flexibleTasks, style);
+      const timeline = [...fixedBlocks];
+
+      let cursor = dayStart;
+      orderedFlex.forEach(t => {
+        const dur = t.durationMin || 45;
+        while (true) {
+          const hit = fixedBlocks.find(fb => !(cursor + dur <= fb.start || cursor >= fb.end));
+          if (!hit) break;
+          cursor = hit.end;
+        }
+        timeline.push({ start: cursor, end: cursor + dur, task: t, locked: false });
+        cursor += dur;
+      });
+
+      timeline.sort((a, b) => a.start - b.start);
+
+      document.getElementById("resultTitle").textContent = `今日行程表｜${style}`;
+      document.getElementById("resultSubtitle").textContent = `從 ${fmtHHMM(dayStart)} 開始，共 ${timeline.length} 項安排`;
+
+      const listEl = document.getElementById("scheduleList");
+      listEl.innerHTML = "";
+      timeline.forEach(item => {
+        const t = item.task;
+        const cls = t.energy < 0 ? "drain" : t.energy > 0 ? "recharge" : "";
+        const durNote = t.durationMin ? `${t.durationMin} 分鐘` : "預設 45 分鐘";
+        const energyNote = t.energy > 0 ? `補充 +${t.energy}` : t.energy < 0 ? `消耗 ${t.energy}` : "中性 0";
+
+        const card = document.createElement("div");
+        card.className = `schedule-item ${cls}`;
+        card.innerHTML = `
+          <div class="schedule-time">${fmtHHMM(item.start)} - ${fmtHHMM(item.end)}${item.locked ? '<span class="lock-badge">固定鎖定</span>' : ""}</div>
+          <div class="schedule-title">${t.title}</div>
+          <div class="schedule-meta">時長：${durNote} ｜ 能量：${energyNote} ｜ 重要 ${t.important >= 0 ? "+" : ""}${t.important.toFixed(2)} / 緊急 ${t.urgent >= 0 ? "+" : ""}${t.urgent.toFixed(2)}</div>
+        `;
+        listEl.appendChild(card);
+      });
+
+      document.getElementById("resultModal").classList.add("open");
+    });
+
+    document.getElementById("closeResult").addEventListener("click", () => {
+      document.getElementById("resultModal").classList.remove("open");
+    });
+
+    window.addEventListener("resize", renderBubbles);
+    renderBubbles();
+  </script>
+</body>
+</html>
